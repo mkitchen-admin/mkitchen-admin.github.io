@@ -30,15 +30,17 @@ ol{padding-inline-start:20px;font-size:14px;color:#c9d2ee}a{color:#8fb4ff}
 <div class="row"><label>الأسعار ×</label><input type="range" id="price" min="0.5" max="3" step="0.1"><span class="val" id="price_v"></span></div></div>
 <div class="card"><h2>المنيو (اضغط للتفعيل/الإيقاف)</h2><div class="chips" id="items"></div></div>
 <div class="card"><h2>رسالة على القائمة الرئيسية</h2><input type="text" id="n_ar" maxlength="60" placeholder="بالعربي"><input type="text" id="n_en" maxlength="60" dir="ltr" placeholder="English"></div>
-<div class="card"><h2>النشر</h2>
+<div class="card"><h2>آخر التعديلات</h2><div id="hist" style="font-size:14px;color:#c9d2ee">…</div></div>
+<div class="card"><h2>النشر</h2><div id="who" style="font-size:14px;color:#9aa6c9;margin-bottom:6px"></div>
 <div class="btns"><button class="pri" onclick="publish()">نشر التغييرات</button><button onclick="loadLive()">رجّع الإعدادات الحالية</button><button onclick="resetDef()">الافتراضي</button><button onclick="copyJ()">نسخ JSON</button></div>
 <div style="margin-top:12px"><label>مفتاح GitHub (محفوظ على جهازك بس)</label><input type="password" id="tok" placeholder="github_pat_..." autocomplete="off"><div class="btns"><button class="sm ok" onclick="saveTok()">حفظ المفتاح</button><button class="sm" onclick="clearTok()">مسح</button></div></div>
+<details style="margin-top:10px"><summary>إضافة أدمن جديد</summary><ol><li>صاحب المشروع يضيف حساب GitHub بتاع الأدمن: ريبو mahmoudkitchen.github.io ← Settings ← Collaborators ← Add people (صلاحية Write).</li><li>الأدمن يعمل مفتاحه الخاص (الخطوات اللي تحت) ويحطه في اللوحة على موبايله.</li><li>مفيش حد يبعت مفتاحه لحد. لو مفتاح اتسرب: يتمسح من GitHub ← Developer settings.</li></ol></details>
 <details style="margin-top:10px"><summary>إزاي أجيب المفتاح؟</summary><ol><li>GitHub ← Settings ← Developer settings ← Fine-grained tokens ← Generate.</li><li>Resource owner: mahmoudkitchen. Repository: mahmoudkitchen.github.io فقط.</li><li>Permissions: Contents = Read and write.</li><li>انسخه والصقه فوق واضغط حفظ.</li></ol></details></div>
 <div class="card" id="inst"><button class="ok" id="ib" style="width:100%">+ ثبّت لوحة التحكم على الموبايل</button></div>
 <div id="msg"></div>
 <div id="guide" onclick="this.style.display='none'"><div class="card"><h2 id="gt">تثبيت</h2><ol id="gl"></ol><div class="btns"><button>تمام</button></div></div></div>
 <script>
-var GAME='https://mahmoudkitchen.github.io/',REPO='mahmoudkitchen/mahmoudkitchen.github.io',
+var BASE=null,GAME='https://mahmoudkitchen.github.io/',REPO='mahmoudkitchen/mahmoudkitchen.github.io',
 DEF={pat:1,spawn:1,per:6,hearts:3,price:1,items:['burger','sandwich','pizza','pepsi'],notice:{en:'',ar:''}},
 NAMES={burger:'برجر',sandwich:'سجق',pizza:'بيتزا',pepsi:'بيبسي'},C=JSON.parse(JSON.stringify(DEF));
 function $(i){return document.getElementById(i)}
@@ -51,19 +53,25 @@ SL.forEach(function(k){$(k).oninput=function(){C[k]=+this.value;$(k+'_v').textCo
 $('n_ar').oninput=function(){C.notice.ar=this.value};$('n_en').oninput=function(){C.notice.en=this.value};
 function tg(k){var i=C.items.indexOf(k);if(i>=0){if(C.items.length<2){say('لازم صنف واحد على الأقل');return}C.items.splice(i,1)}else C.items.push(k);render()}
 function merge(c){if(!c)return;SL.forEach(function(k){if(c[k]!=null)C[k]=+c[k]});if(c.items&&c.items.length)C.items=c.items.slice();if(c.notice)C.notice={en:c.notice.en||'',ar:c.notice.ar||''};}
-function loadLive(){fetch(GAME+'config.json?x='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(c){C=JSON.parse(JSON.stringify(DEF));merge(c);render();say('اتحمّلت الإعدادات المنشورة.')}).catch(function(){render();say('مفيش إعدادات منشورة لسه، دي القيم الافتراضية.')})}
+function loadLive(){var t=tok(),hh={Accept:'application/vnd.github.raw'};if(t)hh.Authorization='Bearer '+t;fetch('https://api.github.com/repos/'+REPO+'/contents/config.json?ref=main&x='+Date.now(),{headers:hh,cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(tx){BASE=tx;var c=JSON.parse(tx);C=JSON.parse(JSON.stringify(DEF));merge(c);render();hist();say('اتحمّلت الإعدادات المنشورة.')}).catch(function(){BASE=null;render();hist();say('مفيش إعدادات منشورة لسه، دي القيم الافتراضية.')})}
 function resetDef(){C=JSON.parse(JSON.stringify(DEF));render();say('رجعت للافتراضي. اضغط نشر عشان يتطبق.')}
 function copyJ(){var t=JSON.stringify(C);try{navigator.clipboard.writeText(t);say('اتنسخ.')}catch(e){say(t)}}
 function tok(){try{return localStorage.getItem('mka_tok')||''}catch(e){return ''}}
-function saveTok(){var v=$('tok').value.trim();if(!v){say('الصق المفتاح الأول');return}try{localStorage.setItem('mka_tok',v)}catch(e){}$('tok').value='';say('المفتاح اتحفظ على الجهاز ده بس.')}
-function clearTok(){try{localStorage.removeItem('mka_tok')}catch(e){}say('اتمسح.')}
+function whoami(){var t=tok();if(!t){$('who').textContent='مفيش مفتاح محفوظ على الجهاز ده.';return}
+ fetch('https://api.github.com/user',{headers:{Authorization:'Bearer '+t}}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(u){$('who').textContent='داخل كـ: '+u.login+' (المفتاح محفوظ على جهازك بس)'}).catch(function(){$('who').textContent='المفتاح محفوظ بس مش شغال (انتهى أو اتمسح). حط مفتاح جديد.'})}
+function hist(){fetch('https://api.github.com/repos/'+REPO+'/commits?path=config.json&per_page=5').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(a){var h=$('hist');h.textContent='';if(!a.length){h.textContent='لسه مفيش تعديلات منشورة.';return}a.forEach(function(c){var d=document.createElement('div');var who=(c.author&&c.author.login)||(c.commit.author&&c.commit.author.name)||'?';d.textContent=new Date(c.commit.author.date).toLocaleString('ar-EG')+'  -  '+who;h.appendChild(d)})}).catch(function(){$('hist').textContent='لسه مفيش تعديلات منشورة.'})}
+function saveTok(){var v=$('tok').value.trim();if(!v){say('الصق المفتاح الأول');return}try{localStorage.setItem('mka_tok',v)}catch(e){}$('tok').value='';say('المفتاح اتحفظ على الجهاز ده بس.');whoami()}
+function clearTok(){try{localStorage.removeItem('mka_tok')}catch(e){}say('اتمسح.');whoami()}
 function b64(s){return btoa(unescape(encodeURIComponent(s)))}
 function publish(){var t=tok();if(!t){say('احفظ مفتاح GitHub الأول (تحت).');return}
  var api='https://api.github.com/repos/'+REPO+'/contents/config.json',H={Authorization:'Bearer '+t,Accept:'application/vnd.github+json'};
- say('بنشر…');
- fetch(api,{headers:H,cache:'no-store'}).then(function(r){if(r.status===404)return {};if(!r.ok)throw r.status;return r.json()}).then(function(j){
-  var body={message:'config from admin panel',content:b64(JSON.stringify(C,null,1)),branch:'main'};if(j&&j.sha)body.sha=j.sha;
-  return fetch(api,{method:'PUT',headers:H,body:JSON.stringify(body)})}).then(function(r){if(!r.ok)throw r.status;say('اتنشر. اللاعبين هيشوفوه خلال دقايق (GitHub Pages بياخد لحد 10 دقايق).')}).catch(function(e){say(e===401||e===403||e===404?'المفتاح مش شغال أو مالوش صلاحية Contents على الريبو ('+e+').':'فشل النشر ('+e+').')});}
+ say('بنشر…');var by='';
+ fetch('https://api.github.com/user',{headers:H}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(u){by=u.login;return fetch(api+'?ref=main&x='+Date.now(),{headers:H,cache:'no-store'})}).then(function(r){if(r.status===404)return {};if(!r.ok)throw r.status;return r.json()}).then(function(j){
+  if(j&&j.content){var cur=decodeURIComponent(escape(atob(j.content.replace(/\n/g,''))));if(BASE!==null&&cur.trim()!==BASE.trim()){throw 'conflict'}}
+  else if(BASE!==null){throw 'conflict'}
+  var out=JSON.parse(JSON.stringify(C));out._meta={by:by,at:new Date().toISOString()};
+  var body={message:'config by '+by+' (admin panel)',content:b64(JSON.stringify(out,null,1)),branch:'main'};if(j&&j.sha)body.sha=j.sha;
+  return fetch(api,{method:'PUT',headers:H,body:JSON.stringify(body)})}).then(function(r){if(!r.ok)throw r.status;BASE=null;say('اتنشر. اللاعبين هيشوفوه خلال دقايق (GitHub Pages بياخد لحد 10 دقايق).');setTimeout(hist,2500)}).catch(function(e){if(e==='conflict')say('أدمن تاني غيّر الإعدادات قبلك. اضغط «رجّع الإعدادات الحالية» وكرر تعديلك عشان متمسحش شغله.');else say(e===401||e===403||e===404?'المفتاح مش شغال أو مش مضاف كأدمن على الريبو أو مالوش صلاحية Contents ('+e+').':'فشل النشر ('+e+').')});}
 fetch(GAME+'index.html?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var VER='([^']+)'/);$('sv').textContent=m?m[1]:'?'}).catch(function(){$('sv').textContent='؟'});
 
 var dp=null,isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -73,5 +81,5 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=
 $('ib').onclick=function(){if(dp){dp.prompt();dp=null;return}
  $('gl').innerHTML=isIOS?'<li>افتح الصفحة في سفاري واضغط زر المشاركة.</li><li>اختار «إضافة إلى الشاشة الرئيسية».</li><li>اضغط إضافة.</li>':'<li>افتح قائمة المتصفح (التلات نقط).</li><li>اضغط «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</li><li>أكّد.</li>';$('guide').style.display='block'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
-render();loadLive();
+render();loadLive();whoami();
 </script></body></html>
